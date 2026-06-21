@@ -1,17 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Plus, Pencil, Trash2, Lock, Download, Upload, FolderPlus, ChevronDown } from 'lucide-react';
 import { useAppStore } from '@/stores/appStore';
-import { useProjects, useConfigs } from '@/hooks';
+import { useNotificationStore } from '@/stores/notificationStore';
+import { useProjects, useConfigs, useSSE } from '@/hooks';
 import PageHeader from '@/components/PageHeader';
 import Badge from '@/components/Badge';
 import Modal from '@/components/Modal';
 import { maskValue, envLabel } from '@/utils/format';
-import type { ConfigItem } from '../../shared/types';
+import type { ConfigItem, ChangeType } from '../../shared/types';
 
 const DEFAULT_ENVS = ['development', 'testing', 'production'];
+const HIGHLIGHT_DURATION = 8000;
+
+interface ChangedItem {
+  key: string;
+  changeType: ChangeType;
+  timestamp: number;
+}
 
 export default function Configs() {
+  const location = useLocation();
   const { selectedProjectId, setSelectedProjectId, selectedEnv, setSelectedEnv } = useAppStore();
+  const { notifications } = useNotificationStore();
   const { projects, createProject } = useProjects();
   const { configs, addConfig, updateConfig, deleteConfig, loading } = useConfigs({
     projectId: selectedProjectId,
@@ -31,8 +42,108 @@ export default function Configs() {
   const [projectDesc, setProjectDesc] = useState('');
   const [envName, setEnvName] = useState('');
   const [showProjectDropdown, setShowProjectDropdown] = useState(false);
+  const [targetHighlightKey, setTargetHighlightKey] = useState<string | null>(null);
+  const [recentChanges, setRecentChanges] = useState<Map<string, ChangedItem>>(new Map());
+  const configRowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
 
   const currentProject = projects.find((p) => p.id === selectedProjectId);
+
+  const notificationHighlightKeys = useMemo(() => {
+    const now = Date.now();
+    const result: Map<string, ChangeType> = new Map();
+
+    notifications.forEach((n) => {
+      if (
+        n.projectId === selectedProjectId &&
+        n.environment === selectedEnv &&
+        !n.read &&
+        now - new Date(n.timestamp).getTime() < HIGHLIGHT_DURATION
+      ) {
+        result.set(n.key, n.changeType);
+      }
+    });
+
+    return result;
+  }, [notifications, selectedProjectId, selectedEnv]);
+
+  useEffect(() => {
+    const state = location.state as { projectId?: string; envName?: string; highlightKey?: string } | null;
+    if (state?.projectId) {
+      setSelectedProjectId(state.projectId);
+    }
+    if (state?.envName) {
+      setSelectedEnv(state.envName);
+    }
+    if (state?.highlightKey) {
+      setTargetHighlightKey(state.highlightKey);
+    }
+
+    return () => {
+      window.history.replaceState({}, document.title);
+    };
+  }, [location.state, setSelectedProjectId, setSelectedEnv]);
+
+  useEffect(() => {
+    if (targetHighlightKey && configRowRefs.current.has(targetHighlightKey)) {
+      const element = configRowRefs.current.get(targetHighlightKey);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const timer = setTimeout(() => {
+          setTargetHighlightKey(null);
+        }, HIGHLIGHT_DURATION);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [targetHighlightKey, configs]);
+
+  useSSE({
+    enabled: true,
+    filter: { project: selectedProjectId, environment: selectedEnv, eventTypes: ['config_changed'] },
+    onConfigChanged: (event) => {
+      const key = event.key;
+      const changeType = event.changeType;
+
+      setRecentChanges((prev) => {
+        const next = new Map(prev);
+        next.set(key, { key, changeType, timestamp: Date.now() });
+        return next;
+      });
+
+      setTimeout(() => {
+        setRecentChanges((prev) => {
+          const next = new Map(prev);
+          next.delete(key);
+          return next;
+        });
+      }, HIGHLIGHT_DURATION);
+    },
+  });
+
+  const getHighlightClass = (key: string): string => {
+    if (key === targetHighlightKey) {
+      return 'highlight-target';
+    }
+
+    const recentChange = recentChanges.get(key);
+    if (recentChange) {
+      return `highlight-${recentChange.changeType}`;
+    }
+
+    const notificationChange = notificationHighlightKeys.get(key);
+    if (notificationChange) {
+      return `highlight-${notificationChange}`;
+    }
+
+    return '';
+  };
+
+  const setRowRef = (key: string, element: HTMLTableRowElement | null) => {
+    if (element) {
+      configRowRefs.current.set(key, element);
+    } else {
+      configRowRefs.current.delete(key);
+    }
+  };
 
   useEffect(() => {
     if (projects.length > 0 && !selectedProjectId) {
@@ -222,7 +333,11 @@ export default function Configs() {
                 configs
                   .filter((c) => c.key !== '_init')
                   .map((config) => (
-                  <tr key={config.key} className="border-b border-[#334155]/50 hover:bg-[#0F172A]/50 transition-colors">
+                  <tr
+                    key={config.key}
+                    ref={(el) => setRowRef(config.key, el)}
+                    className={`border-b border-[#334155]/50 hover:bg-[#0F172A]/50 transition-colors ${getHighlightClass(config.key)}`}
+                  >
                     <td className="px-4 py-3">
                       <span className="font-mono text-sm text-emerald-400">{config.key}</span>
                     </td>

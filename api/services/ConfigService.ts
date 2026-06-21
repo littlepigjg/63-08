@@ -63,7 +63,7 @@ export class ConfigService {
 
     const result = await configRepository.addConfigItem(projectId, envName, item);
     if (result) {
-      notifyService.notifyChange(projectId, envName, [key]);
+      notifyService.notifyConfigChange(projectId, envName, key, 'add');
       await logService.addLog('change', '', 'admin', projectId, envName, `新增配置项: ${key}`);
     }
     return result;
@@ -78,7 +78,7 @@ export class ConfigService {
     }
     const result = await configRepository.updateConfigItem(projectId, envName, key, updates);
     if (result) {
-      notifyService.notifyChange(projectId, envName, [key]);
+      notifyService.notifyConfigChange(projectId, envName, key, 'update');
       await logService.addLog('change', '', 'admin', projectId, envName, `更新配置项: ${key}`);
     }
     return result;
@@ -87,7 +87,7 @@ export class ConfigService {
   async deleteConfigItem(projectId: string, envName: string, key: string): Promise<boolean> {
     const result = await configRepository.deleteConfigItem(projectId, envName, key);
     if (result) {
-      notifyService.notifyChange(projectId, envName, [key]);
+      notifyService.notifyConfigChange(projectId, envName, key, 'delete');
       await logService.addLog('change', '', 'admin', projectId, envName, `删除配置项: ${key}`);
     }
     return result;

@@ -1,12 +1,4 @@
-export interface SSEEvent {
-  type: string;
-  project?: string;
-  environment?: string;
-  changedKeys?: string[];
-  targetClient?: string;
-  timestamp: string;
-  [key: string]: unknown;
-}
+import type { SSEEvent } from '../../shared/types';
 
 export type SSEListener = (event: SSEEvent) => void;
 
@@ -22,12 +14,14 @@ export function matchSSEEvent(event: SSEEvent, filter: SSEFilter): boolean {
   }
 
   if (filter.project !== undefined && filter.project !== null) {
-    if (event.project !== filter.project) return false;
+    if ('project' in event && event.project !== filter.project) return false;
   }
 
   if (filter.environment !== undefined && filter.environment !== null) {
-    if (event.environment !== filter.environment) return false;
+    if ('environment' in event && event.environment !== filter.environment) return false;
   }
 
   return true;
 }
+
+export type { SSEEvent };

@@ -62,4 +62,39 @@ export interface PullResponse {
   pulledAt: string;
 }
 
+export type ChangeType = 'add' | 'update' | 'delete';
+
+export interface SSEConfigChangeEvent {
+  type: 'config_changed';
+  changeType: ChangeType;
+  project: string;
+  environment: string;
+  key: string;
+  timestamp: string;
+}
+
+export interface SSEConnectedEvent {
+  type: 'connected';
+  timestamp: string;
+}
+
+export interface SSERefreshEvent {
+  type: 'refresh';
+  targetClient?: string;
+  timestamp: string;
+}
+
+export type SSEEvent = SSEConfigChangeEvent | SSEConnectedEvent | SSERefreshEvent;
+
+export interface ConfigNotification {
+  id: string;
+  changeType: ChangeType;
+  projectId: string;
+  projectName: string;
+  environment: string;
+  key: string;
+  timestamp: string;
+  read: boolean;
+}
+
 export type LogType = LogEntry['type'];

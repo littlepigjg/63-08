@@ -1,14 +1,15 @@
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { sseManager } from './sseManager';
 import { useDocumentVisibility } from './useDocumentVisibility';
-import type { SSEEvent, SSEFilter } from './types';
+import type { SSEEvent, SSEFilter, SSEListener } from './types';
 import { matchSSEEvent } from './types';
+import type { SSEConfigChangeEvent, SSERefreshEvent } from '../../shared/types';
 
 interface UseSSEOptions {
   filter?: SSEFilter;
-  onMessage?: (event: SSEEvent) => void;
-  onConfigChanged?: (event: SSEEvent) => void;
-  onRefresh?: (event: SSEEvent) => void;
+  onMessage?: SSEListener;
+  onConfigChanged?: (event: SSEConfigChangeEvent) => void;
+  onRefresh?: (event: SSERefreshEvent) => void;
   onConnected?: () => void;
   enabled?: boolean;
   onVisibilityChange?: (isVisible: boolean) => void;
